@@ -315,7 +315,7 @@ expect {
 # An offset inside a character: the bytes are UTF-8, but the cut is not, so
 # the column is not valid UTF-8 and each row decodes its own bytes.
 expect {
-	host = |offs| { length: 2, null_count: 0, offset: 0, buffers: [Absent, I32s(offs), U8s("aéb".to_utf8())], children: [], dictionary: [] }
+	host = |offs| Host.Array.{ length: 2, null_count: 0, offset: 0, buffers: [Absent, I32s(offs), U8s("aéb".to_utf8())], children: [], dictionary: [] }
 	split = Utf8Column.from_array(Array.from_host(host([0, 2, 4]), Utf8) ?? crash "import") ?? crash "view"
 	whole = Utf8Column.from_array(Array.from_host(host([0, 3, 4]), Utf8) ?? crash "import") ?? crash "view"
 	!split.is_valid_utf8() and split.at(0) == "a\u(FFFD)" and split.at(1) == "\u(FFFD)b" and whole.is_valid_utf8() and whole.at(0) == "aé"

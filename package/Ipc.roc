@@ -741,6 +741,7 @@ host_of = |layout, field, cursor| {
 		buffers = buffers_of(layout, cursor.buffer, count)?
 		Ok({ host: host_array(length, null_count, buffers, []), cursor: { ..after_node, buffer: cursor.buffer + count } })
 	}
+	nested : U64, List(Field) -> Try({ host : Host.Array, cursor : Cursor }, Ipc.Err)
 	nested = |count, kids| {
 		buffers = buffers_of(layout, cursor.buffer, count)?
 		start = { children: [], cursor: { ..after_node, buffer: cursor.buffer + count } }

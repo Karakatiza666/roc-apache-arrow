@@ -29,7 +29,13 @@ Time64 := { since_midnight : I64, unit : TimeUnit }.{
 			fraction: t.since_midnight % per,
 		}
 	}
+
+	## `HH:MM:SS`, then the fraction of the second without its trailing zeros.
+	## `TimeUnit.clock_str` does the same for a raw Time32 or Time64 count.
+	to_str : Time64 -> Str
+	to_str = |t| t.unit.clock_str(t.since_midnight)
 }
 
 expect Time64.new(3_723_000_000_005, Nanosecond).map_ok(|t| t.parts()) == Ok({ hour: 1, minute: 2, second: 3, fraction: 5 })
 expect Time64.new(-1, Microsecond).is_err()
+expect Time64.new(3_723_000_000_050, Nanosecond).map_ok(|t| t.to_str()) == Ok("01:02:03.00000005")

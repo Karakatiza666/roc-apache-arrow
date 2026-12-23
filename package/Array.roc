@@ -669,7 +669,7 @@ expect {
 # Binary array and a U8s data buffer have none.
 expect {
 	text = "a trusted text of more than 23 bytes"
-	host = |offs| { length: 1, null_count: 0, offset: 0, buffers: [Absent, offs, Utf8(text)], children: [], dictionary: [] }
+	host = |offs| Host.Array.{ length: 1, null_count: 0, offset: 0, buffers: [Absent, offs, Utf8(text)], children: [], dictionary: [] }
 	utf8 = Array.from_host(host(I32s([0, 3])), Utf8) ?? crash "utf8"
 	large = Array.from_host(host(I64s([0, 3])), LargeUtf8) ?? crash "large"
 	binary = Array.from_host(host(I32s([0, 3])), Binary) ?? crash "binary"
@@ -680,7 +680,7 @@ expect {
 
 # A trusted Str is the data buffer: its bytes, checked against the offsets.
 expect {
-	host = |offs| { length: 2, null_count: 0, offset: 0, buffers: [Absent, I32s(offs), Utf8("aé")], children: [], dictionary: [] }
+	host = |offs| Host.Array.{ length: 2, null_count: 0, offset: 0, buffers: [Absent, I32s(offs), Utf8("aé")], children: [], dictionary: [] }
 	ok = match Array.from_host(host([0, 1, 3]), Binary) {
 		Ok(arr) =>
 			match arr.body() {
@@ -712,6 +712,6 @@ expect Array.from_host({ length: 1, null_count: 0, offset: 0, buffers: [Absent, 
 
 # A NULL values buffer (Absent) is an empty one: fine for no rows, refused for one.
 expect {
-	host = |rows| { length: rows, null_count: 0, offset: 0, buffers: [Absent, Absent], children: [], dictionary: [] }
+	host = |rows| Host.Array.{ length: rows, null_count: 0, offset: 0, buffers: [Absent, Absent], children: [], dictionary: [] }
 	[Int8, Int16, UInt16, UInt32, UInt64, Float32, Float64, Decimal128({ precision: 38, scale: 0 })].all(|dt| Array.from_host(host(0), dt).is_ok() and Array.from_host(host(1), dt).is_err())
 }

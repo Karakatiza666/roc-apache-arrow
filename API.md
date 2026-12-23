@@ -1,7 +1,6 @@
 # roc-apache-arrow API
 
-The public API of release 0.0.2 and of the `Ipc` module, which comes after
-it (0.0.3), module by module. The signatures are the
+The public API of release 0.0.4, module by module. The signatures are the
 ones in `package/*.roc`, where each public item has a `##` doc comment. `_`
 is a derived method.
 
@@ -12,11 +11,11 @@ Status:
 | tested | an `expect` calls it and checks the result |
 | tested via X | an `expect` runs it only through X |
 | not reached | no supported Roc type makes the derived code call it |
-| not in 0.0.2 | an Arrow feature this release does not have |
+| not in 0.0.4 | an Arrow feature this release does not have |
 | not there | not in any release |
 
-`roc test package/tests.roc` runs every `expect` (345 on
-nightly-2026-11-15-f25da45). Each status was checked by stubbing the item
+`roc test package/tests.roc` runs every `expect` (401 on
+nightly-2026-12-16-0107675). Each status was checked by stubbing the item
 with a `crash` and running the tests: an item marked tested or tested via X
 fails at least one `expect` when it is stubbed.
 
@@ -49,7 +48,8 @@ fails at least one `expect` when it is stubbed.
 | [Shape](#shape) | `Shape := [...]`, `Shape.Slot` | dynamic: schema checks |
 | [Decimal](#decimal) | `Decimal := {..}` | Decimal128 values |
 | [Timestamp, Date32, Time64, Duration, IntervalYearMonth](#logical-values) | records | temporal values |
-| [Ipc](#ipc) | `Ipc :: []` (namespace), `Ipc.Reader :: {..}` (opaque) | read the Arrow IPC streaming format; after 0.0.2 |
+| [Ipc](#ipc) | `Ipc :: []` (namespace), `Ipc.Reader :: {..}` (opaque) | read the Arrow IPC streaming format; new in 0.0.3 |
+| [Value](#value) | `Value := [...]` | dynamic: any cell as a typed value; new in 0.0.4 |
 
 ## DataType
 
@@ -80,6 +80,8 @@ fails at least one `expect` when it is stubbed.
 | `TimeUnit` | `[Second, Millisecond, Microsecond, Nanosecond]` | time unit | tested |
 | `TimeUnit.per_second` | `TimeUnit -> I64` | units in one second | tested via `convert` |
 | `TimeUnit.convert` | `I64, TimeUnit, TimeUnit -> Try(I64, [Overflow, Inexact])` | exact unit change | tested |
+| `TimeUnit.clock_str` | `TimeUnit, I64 -> Str` | a count since midnight as `HH:MM:SS` and the fraction; new in 0.0.4 | tested |
+| `TimeUnit.seconds_str` | `TimeUnit, I64 -> Str` | a count as seconds, `-0.5`; new in 0.0.4 | tested |
 | `IntervalUnit` | `[YearMonth, DayTime, MonthDayNano]` | interval unit | tested via `Format` |
 | `UnionMode` | `[Sparse, Dense]` | union mode | tested via `Format` |
 
@@ -101,6 +103,7 @@ fails at least one `expect` when it is stubbed.
 |---|---|---|---|
 | `new` | `List(Field) -> Schema` | a schema with no metadata | tested |
 | `find` | `Schema, Str -> Try(Field, [NotFound(Str)])` | a field by name | tested |
+| `names` | `Schema -> List(Str)` | the field names, in order; new in 0.0.4 | tested |
 | `to_data_type` | `Schema -> DataType` | the `Struct` of the fields | tested |
 | `from_host` | `Host.Schema -> Try(Schema, [InvalidSchema(Str)])` | read a `+s` host schema | tested |
 | `to_host` | `Schema -> Host.Schema` | write a host schema | tested |
@@ -229,7 +232,7 @@ fails at least one `expect` when it is stubbed.
 | `first_word` | `Utf8Column, U64, { start : U64, len : U64 } -> { start : U64, len : U64 }` | the part of a span before its first ASCII white space | tested |
 | `find_byte` | `Utf8Column, U64, { start : U64, len : U64 }, U8 -> Try(U64, [NotFound])` | the first index of a byte in a span | tested |
 | `append_span` | `Utf8Column, U64, { start : U64, len : U64 }, [AsIs, AsciiUpper, AsciiLower], List(U8) -> List(U8)` | append a span of a row, as is or in ASCII case; an end inside a character moves back to its first byte | tested |
-| LargeUtf8, Utf8View text views | | read them with `BinaryColumn.get_str` | not in 0.0.2 |
+| LargeUtf8, Utf8View text views | | read them with `BinaryColumn.get_str` | not in 0.0.4 |
 
 ## ListColumn
 
@@ -369,7 +372,7 @@ decode and encode alike.
 | `parse_list_start`, `parse_list_next`, `parse_list_after_item`, `parse_record_start`, `parse_record_field`, `parse_record_after_field`, `parse_tuple_start`, `parse_tuple_next`, `parse_tuple_end`, `skip_record_field`, `missing_field`, `rename_field` | protocol methods | called by derived `parser_for` | tested via `decode_row` |
 | `invalid_value` | protocol method | | not reached |
 | `encode_null`, `encode_bool`, `encode_i8` .. `encode_i64`, `encode_u8` .. `encode_u64`, `encode_i128`, `encode_f32`, `encode_f64`, `encode_dec`, `encode_str`, `encode_list`, `encode_record`, `encode_tuple` | protocol methods | called by derived `encoder_for` | tested via `encode_row` |
-| tag unions, `Dict`, `Set` in the codec | | | not in 0.0.2 |
+| tag unions, `Dict`, `Set` in the codec | | | not in 0.0.4 |
 
 ## CodecError
 
@@ -406,7 +409,9 @@ decode and encode alike.
 | `to_dec` | `Decimal -> Try(Dec, [OutOfRange])` | exact | tested |
 | `from_dec` | `Dec, U8, I8 -> Try(Decimal, [OutOfRange])` | rounds half away from zero | tested |
 | `unscaled_to_dec` | `I128, I8 -> Try(Dec, [OutOfRange])` | exact | tested |
-| Decimal256 values | | | not in 0.0.2 |
+| `to_str` | `Decimal -> Str` | every digit, `scale` digits after the point; new in 0.0.4 | tested |
+| `unscaled_to_str` | `I128, I8 -> Str` | the same from a raw column value; new in 0.0.4 | tested |
+| Decimal256 values | | | not in 0.0.4 |
 
 ## Logical values
 
@@ -416,21 +421,26 @@ decode and encode alike.
 | `Timestamp.data_type` | `Timestamp -> DataType` | | tested |
 | `Timestamp.to_unit` | `Timestamp, TimeUnit -> Try(Timestamp, [Overflow, Inexact])` | | tested |
 | `Timestamp.split_day` | `Timestamp -> { days : I64, time_of_day : I64 }` | | tested |
+| `Timestamp.to_str` | `Timestamp -> Str` | ISO 8601; with a zone, UTC with `Z`, and `[zone]` when it is not UTC; new in 0.0.4 | tested |
 | `Date32.from_days` | `I32 -> Date32` | | tested |
 | `Date32.from_ymd` | `I32, U8, U8 -> Try(Date32, [InvalidDate])` | proleptic Gregorian | tested |
 | `Date32.to_ymd` | `Date32 -> { year : I32, month : U8, day : U8 }` | | tested |
+| `Date32.to_str` | `Date32 -> Str` | `YYYY-MM-DD`; new in 0.0.4 | tested |
+| `Date32.days_to_str` | `I64 -> Str` | the same for any day count; new in 0.0.4 | tested |
 | `Time64.new` | `I64, TimeUnit -> Try(Time64, [OutOfRange])` | one day, us or ns | tested |
 | `Time64.parts` | `Time64 -> { hour : U8, minute : U8, second : U8, fraction : I64 }` | | tested |
+| `Time64.to_str` | `Time64 -> Str` | `HH:MM:SS` and the fraction; new in 0.0.4 | tested |
 | `Duration.new` | `I64, TimeUnit -> Duration` | | tested |
 | `Duration.to_unit` | `Duration, TimeUnit -> Try(Duration, [Overflow, Inexact])` | | tested |
+| `Duration.to_str` | `Duration -> Str` | ISO 8601 in seconds, `PT1.5S`; new in 0.0.4 | tested |
 | `IntervalYearMonth.from_months` | `I32 -> IntervalYearMonth` | | tested |
 | `IntervalYearMonth.parts` | `IntervalYearMonth -> { years : I32, months : I32 }` | | tested |
-| Interval(DayTime / MonthDayNano) values, a `FixedColumn` view | | | not in 0.0.2 |
-| ListView, Union, Dictionary, RunEndEncoded arrays | in `DataType` and `Format`; `from_host` gives `Unsupported` | | not in 0.0.2 |
+| Interval(DayTime / MonthDayNano) values, a `FixedColumn` view | | | not in 0.0.4 |
+| ListView, Union, Dictionary, RunEndEncoded arrays | in `DataType` and `Format`; `from_host` gives `Unsupported` | | not in 0.0.4 |
 
 ## Ipc
 
-New after 0.0.2. The Arrow IPC streaming format, read in pure Roc. A record
+New in 0.0.3. The Arrow IPC streaming format, read in pure Roc. A record
 batch is a non-null Struct `Array` whose children are the columns, in the
 order of the schema's fields: read it with `len`, `children`,
 `StructColumn.from_array` or `ArrowEncoding.decode_row`. `feed`, `finish`,
@@ -451,3 +461,17 @@ the reader's fields are not public.
 | the file format (`ARROW1`), compressed bodies, dictionary batches and dictionary-encoded fields, unions, run-end encoded and list-view types, big-endian streams, metadata before V4 | reading gives `Unsupported` | | not there |
 | the framing of Arrow before 0.15 (no continuation marker) | reading gives `InvalidIpc` | | not there |
 | writing IPC | | | not there |
+
+## Value
+
+New in 0.0.4. One cell of a column of any type, for a schema known only at
+run time. Each value is copied; a column view or `ArrowEncoding.decode_row`
+is faster for a type known at compile time.
+
+| Item | Signature | Purpose | Status |
+|---|---|---|---|
+| `Value` | `[Null, Bool(Bool), Int(I128), Float(F64), Decimal(Decimal), Text(Str), Bytes(List(U8)), Date(I64), Time(I64, TimeUnit), Timestamp(Timestamp), Duration(Duration), List(List(Value)), Map(List((Value, Value))), Struct(List((Str, Value))), NotRead(DataType)]` | what a cell holds, the same tag for every layout of a kind | tested |
+| `is_eq` | `_` | `==` | tested |
+| `at` | `Array, U64 -> Value` | one row of a column; `Null` at a NULL row and past the end | tested |
+| `rows` | `Array, U64 -> List(List(Value))` | the first rows of a record batch, at most the limit, one value per column | tested |
+| Float16, Decimal256, Interval values | `at` gives `NotRead` with the type | | not there |

@@ -229,24 +229,24 @@ nested_round_trips = |data_type| {
 	}
 }
 
-item : DataType.Field
-item = DataType.field("item", Int32, Bool.True)
+sample_item : DataType.Field
+sample_item = DataType.field("item", Int32, Bool.True)
 
 expect {
 	text = Format.print
 	[
-		(List(item), "+l"),
-		(LargeList(item), "+L"),
-		(ListView(item), "+vl"),
-		(LargeListView(item), "+vL"),
-		(FixedSizeList(item, 3), "+w:3"),
-		(Struct([item, DataType.field("b", Utf8, Bool.False)]), "+s"),
+		(List(sample_item), "+l"),
+		(LargeList(sample_item), "+L"),
+		(ListView(sample_item), "+vl"),
+		(LargeListView(sample_item), "+vL"),
+		(FixedSizeList(sample_item, 3), "+w:3"),
+		(Struct([sample_item, DataType.field("b", Utf8, Bool.False)]), "+s"),
 		(Struct([]), "+s"),
 		(DataType.map_of(Utf8, Int64, Bool.True), "+m"),
-		(Union(Dense, [0, 5], [item, DataType.field("s", Utf8, Bool.True)]), "+ud:0,5"),
-		(Union(Sparse, [3], [item]), "+us:3"),
+		(Union(Dense, [0, 5], [sample_item, DataType.field("s", Utf8, Bool.True)]), "+ud:0,5"),
+		(Union(Sparse, [3], [sample_item]), "+us:3"),
 		(Union(Sparse, [], []), "+us:"),
-		(RunEndEncoded(DataType.field("run_ends", Int32, Bool.False), item), "+r"),
+		(RunEndEncoded(DataType.field("run_ends", Int32, Bool.False), sample_item), "+r"),
 	].all(|(dt, want)| text(dt) == want and nested_round_trips(dt))
 }
 
@@ -266,10 +266,10 @@ expect Format.build(Map, [DataType.field("entries", Struct([]), Bool.False)]) ==
 
 # A wrong number of children is refused.
 expect Format.build(List, []).is_err()
-expect Format.build(FixedSizeList(2), [item, item]).is_err()
-expect Format.build(Union(Dense, [0, 1]), [item]).is_err()
-expect Format.build(RunEndEncoded, [item]).is_err()
-expect Format.build(Leaf(Int32), [item]).is_err()
+expect Format.build(FixedSizeList(2), [sample_item, sample_item]).is_err()
+expect Format.build(Union(Dense, [0, 1]), [sample_item]).is_err()
+expect Format.build(RunEndEncoded, [sample_item]).is_err()
+expect Format.build(Leaf(Int32), [sample_item]).is_err()
 
 # Bad nested heads are refused.
 expect ["+", "+w:", "+w:x", "+ud:a", "+uz:0", "+l2", "+vx"].all(|t| Format.parse(t).is_err())

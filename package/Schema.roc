@@ -19,6 +19,10 @@ Schema := { fields : List(Field), metadata : Metadata }.{
 	find : Schema, Str -> Try(Field, [NotFound(Str)])
 	find = |schema, name| schema.fields.find_first(|f| f.name == name).map_err(|_| NotFound(name))
 
+	## The field names, in order.
+	names : Schema -> List(Str)
+	names = |schema| schema.fields.map(|f| f.name)
+
 	## The schema as one Struct data type, as the C Data Interface carries it.
 	to_data_type : Schema -> DataType
 	to_data_type = |schema| Struct(schema.fields)
@@ -105,3 +109,5 @@ expect Schema.from_host({ format: "l".to_utf8(), name: [], metadata: [], flags: 
 # find gives the field by name, NotFound with the name otherwise.
 expect sample.find("f3").map_ok(|f| f.data_type) == Ok(Timestamp(Microsecond, "+00:00"))
 expect sample.find("f9") == Err(NotFound("f9"))
+
+expect sample.names() == ["f0", "f1", "f2", "f3", "f4", "f5"]

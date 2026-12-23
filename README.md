@@ -8,7 +8,7 @@ them without a copy.
 |---|---|---|
 | In | column views (`PrimitiveColumn`, `Utf8Column`, `ListColumn`, ...) over the host's buffers | no copy; one check of the buffers at import, one UTF-8 check per text column |
 | Out | typed column writers (`Writer`) | each value is written once, into the buffer the host gets; `*_finish` exports with no copy |
-| Dynamic | `Builder`, `ArrowEncoding` (derived `parser_for` / `encoder_for`), `Probe` | copies each value; for types known only at run time |
+| Dynamic | `Value`, `Builder`, `ArrowEncoding` (derived `parser_for` / `encoder_for`), `Probe` | copies each value; for types known only at run time |
 
 `Ipc` reads the Arrow IPC streaming format (the bytes a server sends for a
 query result) into the same arrays, in pure Roc, with no host.
@@ -21,20 +21,20 @@ an application.
 | Item | Value |
 |---|---|
 | Systems | Linux (x64, arm64) and macOS; Windows is not tested |
-| Tests | 345 `expect`s, 3 examples, 7 misuse files that must not type check, a C host test under AddressSanitizer, differential tests against arrow-rs |
+| Tests | 401 `expect`s, 3 examples, 7 misuse files that must not type check, a C host test under AddressSanitizer, differential tests against arrow-rs |
 
 ## Use it
 
 ```roc
 app [main!] {
-    arrow: "https://github.com/Karakatiza666/roc-apache-arrow/releases/download/0.0.3/2a2ugEaCdwbdgmVurDPLWmSbSdFfEWxdUJys9wTBPGoE.tar.zst",
+    arrow: "https://github.com/Karakatiza666/roc-apache-arrow/releases/download/0.0.4/DUZB4KArREuhByso95eMyYEun6qMpGzn57BLEtVzF7cj.tar.zst",
 }
 
 import arrow.Array
 import arrow.PrimitiveColumn
 ```
 
-The URL is the 0.0.3 release bundle. Its file name is the hash of its
+The URL is the 0.0.4 release bundle. Its file name is the hash of its
 content, so it changes when a module changes. The release notes give the
 URL of each release.
 
@@ -51,7 +51,7 @@ The examples run with no host, for example `roc examples/main.roc`:
 | Item | Value |
 |---|---|
 | Compiler | the Zig-based Roc compiler (the `roc-lang/roc` nightlies of 2026) |
-| Tested on | `nightly-2026-11-15-f25da45` ([.roc-version](.roc-version)) |
+| Tested on | `nightly-2026-12-16-0107675` ([.roc-version](.roc-version)) |
 | Daily check | the latest nightly ([test-nightly-roc.yml](.github/workflows/test-nightly-roc.yml)) |
 
 The derived-codec protocol and the list layout of this compiler change
@@ -241,6 +241,28 @@ The same Roc type reads JSON `null` too.
 Row : { n : Try(I64, [Null]), s : Str }
 row : Try(Row, _)
 row = ArrowEncoding.decode_row(batch, 0)    # batch : Array of type Struct
+```
+
+### Read any column: `Value`
+
+`Value.at` reads one cell of a column of any type, for a schema known only at
+run time: a table view, an export to JSON or CSV. The tag says what the value
+is, not how it is stored: every text layout gives `Text`, every decimal width
+gives `Decimal`.
+
+```roc
+names = schema.names()
+for row in Value.rows(batch, 100) {        # at most 100 rows, one Value per column
+    line = row.map(|value| match value {
+        Null => "-"
+        Int(n) => n.to_str()
+        Decimal(d) => d.to_str()           # 36.00
+        Timestamp(ts) => ts.to_str()       # 1970-01-01T00:00:00.001
+        Date(days) => Date32.days_to_str(days)
+        Text(text) => text
+        other => Str.inspect(other)
+    })
+}
 ```
 
 ## Loops
@@ -442,6 +464,17 @@ are not in it.
 | `bench.yml` | by hand only: the lineitem bench on Linux x64 and arm64; the report goes to the job summary and an artifact |
 
 ## Changelog
+
+### 0.0.4
+
+| Change | Effect |
+|---|---|
+| Roc `nightly-2026-12-16-0107675` | the package type checks again: 0.0.3 has 16 errors there |
+| `Value` with `at`, `rows` | new: any cell of a column, and the first rows of a record batch, as typed values |
+| `Schema.names` | new: the field names, in order |
+| `to_str` of `Decimal`, `Date32`, `Time64`, `Timestamp`, `Duration` | new: the text of a value, exact for every count |
+| `Decimal.unscaled_to_str`, `Date32.days_to_str`, `TimeUnit.clock_str`, `TimeUnit.seconds_str` | new: the same texts from raw column values |
+| `Timestamp.split_day` | does not overflow near the lowest `I64` |
 
 ### 0.0.3
 

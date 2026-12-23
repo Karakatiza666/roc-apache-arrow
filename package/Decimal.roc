@@ -60,6 +60,28 @@ Decimal := { unscaled : I128, precision : U8, scale : I8 }.{
 			}
 		Ok(Dec.from_attos(attos))
 	}
+
+	## Every digit of the value, with `scale` digits after the point: `36.00`.
+	to_str : Decimal -> Str
+	to_str = |d| Decimal.unscaled_to_str(d.unscaled, d.scale)
+
+	## `unscaled * 10^-scale` as text, exact for every I128 and scale. A
+	## negative scale adds zeros and no point.
+	unscaled_to_str : I128, I8 -> Str
+	unscaled_to_str = |unscaled, scale| {
+		# The lowest I128 has no positive value, so the sign is cut from the text.
+		digits = unscaled.to_str().drop_prefix("-")
+		sign = if (unscaled < 0) "-" else ""
+		places = scale.abs_diff(0).to_u64()
+		if scale <= 0 {
+			zeros = if (unscaled == 0) "" else Str.repeat("0", places)
+			"${sign}${digits}${zeros}"
+		} else {
+			padded = "${Str.repeat("0", (places + 1).minus_saturated(digits.count_utf8_bytes()))}${digits}".to_utf8()
+			whole = Str.from_utf8_lossy(padded.drop_last(places))
+			"${sign}${whole}.${Str.from_utf8_lossy(padded.take_last(places))}"
+		}
+	}
 }
 
 pow10 : U64 -> I128
@@ -82,3 +104,9 @@ expect {
 	c = Decimal.new(1, 1, 20) ?? crash "c"
 	a.to_dec() == Ok(-123.45) and b.to_dec() == Ok(0.000000000000000001) and c.to_dec() == Err(OutOfRange)
 }
+
+expect [(3600, 2), (5, 2), (-5, 2), (-12_345, 3), (7, 0), (0, 2), (1, 5)].map(|(n, scale)| Decimal.unscaled_to_str(n, scale)) == ["36.00", "0.05", "-0.05", "-12.345", "7", "0.00", "0.00001"]
+expect Decimal.unscaled_to_str(7, -2) == "700" and Decimal.unscaled_to_str(0, -2) == "0"
+expect Decimal.unscaled_to_str(I128.lowest, 0) == "-170141183460469231731687303715884105728" and Decimal.unscaled_to_str(I128.lowest, 38) == "-1.70141183460469231731687303715884105728"
+expect Decimal.unscaled_to_str(1, I8.highest).count_utf8_bytes() == 129 and Decimal.unscaled_to_str(1, I8.lowest).count_utf8_bytes() == 129
+expect Decimal.new(-3600, 10, 2).map_ok(|d| d.to_str()) == Ok("-36.00")
